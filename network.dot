@@ -1,0 +1,22 @@
+digraph G {
+  rankdir=LR;
+  splines=true;
+  nodesep=0.75;
+  ranksep=0.5;
+  "be4f74bb-b2c8-44e0-9b57-e30d578ed6cd" [label="be4f74bb-b2c8-44e0-9b57-e30d578ed6cd
+IdentityFunction", shape=circle, style=filled, fillcolor=lightblue];
+  "5ab55c1e-b835-4d23-9b09-8b2472d217b5" [label="5ab55c1e-b835-4d23-9b09-8b2472d217b5
+IdentityFunction", shape=circle, style=filled, fillcolor=lightblue];
+  "99f83a26-555d-493e-a281-de708ad7a495" [label="99f83a26-555d-493e-a281-de708ad7a495
+HeavisideStepFunction", shape=circle, style=filled, fillcolor=lightblue];
+  "ce18b81a-8123-42aa-8095-fdee62449f6d" [label="ce18b81a-8123-42aa-8095-fdee62449f6d
+HeavisideStepFunction", shape=circle, style=filled, fillcolor=lightblue];
+  "ea3e0bd2-bd6b-4616-90d1-db3fb6f2da8d" [label="ea3e0bd2-bd6b-4616-90d1-db3fb6f2da8d
+HeavisideStepFunction", shape=circle, style=filled, fillcolor=red];
+  "99f83a26-555d-493e-a281-de708ad7a495" -> "ea3e0bd2-bd6b-4616-90d1-db3fb6f2da8d";
+  "ce18b81a-8123-42aa-8095-fdee62449f6d" -> "ea3e0bd2-bd6b-4616-90d1-db3fb6f2da8d";
+  "be4f74bb-b2c8-44e0-9b57-e30d578ed6cd" -> "ce18b81a-8123-42aa-8095-fdee62449f6d";
+  "5ab55c1e-b835-4d23-9b09-8b2472d217b5" -> "ce18b81a-8123-42aa-8095-fdee62449f6d";
+  "be4f74bb-b2c8-44e0-9b57-e30d578ed6cd" -> "99f83a26-555d-493e-a281-de708ad7a495";
+  "5ab55c1e-b835-4d23-9b09-8b2472d217b5" -> "99f83a26-555d-493e-a281-de708ad7a495";
+}

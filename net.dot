@@ -1,0 +1,22 @@
+digraph NeuralNetwork {
+    node [shape=circle, style=filled, fillcolor=lightblue, fontsize=10]
+
+    // Определение нейронов с их ID
+    N1 [label="Neuron\nID:\n777771f1"]
+    N2 [label="Neuron\nID:\nc887a655"]
+    N3 [label="Neuron\nID:\n7106816c"]
+    N4 [label="Neuron\nID:\ned418e4c"]
+    N5 [label="Neuron\nID:\n8d5a6f4a"]
+
+    // Связи согласно вашим данным
+    // Связь: Нейрон N3 и N4 связаны с N5
+    N3 -> N5
+    N4 -> N5
+
+    // Связи: N1 и N2 связаны с N4
+    N1 -> N4
+    N2 -> N4
+
+    // Варианты выделить "выходной" нейрон
+    // Можно добавить подсказку или изменить стили, если нужно
+}
