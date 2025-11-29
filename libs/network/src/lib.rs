@@ -1,4 +1,3 @@
-
 pub mod neuron {
     use rand::Rng;
     use serde::{Deserialize, Serialize};
@@ -31,6 +30,13 @@ pub mod neuron {
         SinusoidFunctions,
     }
 
+    #[derive(Debug, Deserialize, Serialize, Clone, PartialEq)]
+    pub enum TypeNeuron {
+        Input,
+        Hidden,
+        Output,
+    }
+
     impl fmt::Display for ActivationFunction {
         fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
             let text = match self {
@@ -55,6 +61,7 @@ pub mod neuron {
         activation_function: ActivationFunction,
         output: f64,
         learning_rate: f64,
+        neurontype: TypeNeuron,
     }
 
     impl Neuron {
@@ -64,9 +71,20 @@ pub mod neuron {
         {
             let file = File::open(path)?;
             let data_from_file: Value = serde_json::from_reader(file)?;
-            let weight = data_from_file["weight"].as_array().unwrap();
+            let weight = data_from_file["weight"].as_array().ok_or("missing 'weight' array in neuron JSON")?;
             let id = data_from_file["id"].as_str().unwrap().to_string();
             let activation_function = &data_from_file["activation_function"];
+            let neuron_type = match data_from_file["neuron_type"]
+                .as_str()
+                .unwrap_or("input")
+                .to_lowercase()
+                .as_str()
+            {
+                "hidden" => TypeNeuron::Hidden,
+                "input" => TypeNeuron::Input,
+                "output" => TypeNeuron::Output,
+                _ => TypeNeuron::Input,
+            };
             let activation_function = match activation_function
                 .as_str()
                 .unwrap_or("IdentityFunction")
@@ -86,11 +104,12 @@ pub mod neuron {
                 count_call: 0,
                 learning_rate: 0.01,
                 id: id,
-                inputs: weight.clone(),
+                inputs: vec![0.0; weight.len()],
                 weight: weight.clone(),
                 count: weight.len() - 1,
                 activation_function: activation_function,
                 output: 0.0,
+                neurontype: neuron_type,
             };
             Ok(result)
         }
@@ -98,6 +117,9 @@ pub mod neuron {
             &self.id
         }
         pub fn set_input(&mut self, mut inputs: Vec<f64>) -> Result<(), Box<dyn Error>> {
+            if self.neurontype == TypeNeuron::Input {
+                return Ok(());
+            }
             inputs.insert(0, 1.0);
             if inputs.len() != self.count + 1 {
                 return Err(
@@ -107,7 +129,11 @@ pub mod neuron {
             self.inputs = inputs;
             Ok(())
         }
-        pub fn new(count: usize, activationfunction: Option<ActivationFunction>) -> Self {
+        pub fn new(
+            count: usize,
+            activationfunction: Option<ActivationFunction>,
+            neurontype: Option<TypeNeuron>,
+        ) -> Self {
             let mut rng = rand::rng();
             let af = if let Some(activationfunction) = activationfunction {
                 activationfunction
@@ -123,14 +149,21 @@ pub mod neuron {
                 activation_function: af,
                 output: 0.0,
                 learning_rate: 0.1,
+                neurontype: neurontype.unwrap_or(TypeNeuron::Input),
             };
             for _ in 0..count + 1 {
                 neuron.weight.push(rng.random());
                 neuron.inputs.push(0.0);
             }
-            return neuron;
+            neuron
+        }
+        pub fn set_type(&mut self, neuron_type: TypeNeuron) {
+            self.neurontype = neuron_type;
         }
         pub fn forward(&mut self, mut inputs: Vec<f64>) -> Result<f64, Box<dyn Error>> {
+            if self.neurontype == TypeNeuron::Input {
+                return Ok(inputs[0]);
+            }
             inputs.insert(0, 1.0);
             if inputs.len() != self.count + 1 {
                 return Err(
@@ -138,11 +171,11 @@ pub mod neuron {
                 );
             }
             let mut sum = 0f64;
-
             for i in 0..inputs.len() {
                 self.inputs[i] = inputs[i];
                 sum += inputs[i] * self.weight[i];
             }
+
             let result = match self.activation_function {
                 ActivationFunction::HeavisideStepFunction => Self::heaviside_step_function(sum),
                 ActivationFunction::IdentityFunction => Self::identity_function(sum),
@@ -181,43 +214,33 @@ pub mod neuron {
             }
         }
 
-        fn sum(&self) -> f64 {
+        /*fn sum(&self) -> f64 {
             let mut sum = 0.0;
             for i in 0..self.inputs.len() {
                 sum += self.inputs[i] * self.weight[i];
             }
             sum
-        }
+        }*/
 
-        pub fn back_propagation(&mut self, incoming_error: f64) -> Vec<f64> {
+        pub fn back_propagation(&mut self, output_error: f64) -> Vec<f64> {
+            if self.neurontype == TypeNeuron::Input {
+                return vec![0.0; self.count]; 
+            }
             self.count_call += 1;
-            if self.count_call > 1_000_000 {
-                self.count_call = 0;
-                //let mut rng = rand::rng();
-                //let l = rng.random_range(0..=100);
-                self.learning_rate -= 0.001;
-                if self.learning_rate > 0.001 {
-                    self.learning_rate = 0.1
-                }
+            let derivative = self.derivative_function(self.output); // dA/dz
+            let delta = output_error * derivative; // dLoss/dz
+
+            for i in 0..self.weight.len() {
+                let grad = delta * self.inputs[i];
+                self.weight[i] += self.learning_rate * grad;
             }
 
-            let z = self
-                .weight
-                .iter()
-                .zip(&self.inputs)
-                .map(|(w, i)| w * i)
-                .sum::<f64>();
-            let activation_derivative = self.derivative_function(z);
-            let total_error = incoming_error * activation_derivative;
-            let mut errors_for_inputs = Vec::with_capacity(self.inputs.len());
-            for i in 0..self.weight.len() {
-                let delta_w = total_error * self.inputs[i];
-                self.weight[i] += self.learning_rate * delta_w;
-                let error_input = total_error * self.weight[i];
-                errors_for_inputs.push(error_input);
+            let mut input_errors = Vec::with_capacity(self.weight.len() - 1);
+            for i in 1..self.weight.len() {
+                // пропускаем bias (i=0)
+                input_errors.push(delta * self.weight[i]);
             }
-            errors_for_inputs.remove(0);
-            errors_for_inputs
+            input_errors
         }
 
         pub fn education(
@@ -232,7 +255,7 @@ pub mod neuron {
                     println!("FINISH: {i}");
                     return Ok(());
                 }
-                self.back_propagation(ra);
+                self.back_propagation(ra - a);
                 education.next();
             }
             println!("NOT FINISH");
@@ -243,10 +266,11 @@ pub mod neuron {
         pub fn save(&self, filename: &str) -> Result<(), Box<dyn Error>> {
             let mut file = File::create(filename)?;
             let data = format!(
-                r#"{{"id": "{}", "weight": {},  "activation_function": {} }}"#,
+                r#"{{"id": "{}", "weight": {},  "activation_function": {}, "neuron_type": {} }}"#,
                 self.id,
                 serde_json::to_string(&self.weight)?,
-                serde_json::to_string(&self.activation_function)?
+                serde_json::to_string(&self.activation_function)?,
+                serde_json::to_string(&self.neurontype)?
             );
             file.write(data.as_bytes())?;
             file.flush()?;
@@ -297,7 +321,7 @@ pub mod network {
 
     use crate::{
         link::Link,
-        neuron::{ActivationFunction, Neuron},
+        neuron::{ActivationFunction, Neuron, TypeNeuron},
     };
     #[derive(Default, Debug, Clone, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
@@ -364,7 +388,7 @@ pub mod network {
             neuron_map.insert(id.clone(), ans);
             self.get_neuron_ans(id, neuron_map)
         }
-        pub fn forward(&mut self, inputs: Vec<f64>) -> Result<Vec<f64>, Box<dyn Error>> {
+        pub fn forward(&mut self, inputs: &[f64]) -> Result<Vec<f64>, Box<dyn Error>> {
             if inputs.len() != self.inputs.len() {
                 return Err("inputs not equid input neuron".into());
             }
@@ -504,9 +528,14 @@ pub mod network {
                 let neuron = Neuron::new(
                     count,
                     Some(if count == 1 {
-                        ActivationFunction::SigmoidFunction
+                        ActivationFunction::IdentityFunction
                     } else {
                         ActivationFunction::SigmoidFunction
+                    }),
+                    Some(if count == 1 {
+                        TypeNeuron::Input
+                    } else {
+                        TypeNeuron::Hidden
                     }),
                 );
                 if count == 1 {
@@ -543,8 +572,12 @@ pub mod network {
             }
             let out = out
                 .iter()
-                .map(|&x| neurons[(x - 1) as usize].get_id().to_string())
+                .map(|&x| {
+                    neurons[x as usize].set_type(TypeNeuron::Output);
+                    neurons[x as usize].get_id().to_string()
+                })
                 .collect();
+
             Network {
                 neurons: neurons,
                 links: resul_links,
