@@ -1,0 +1,125 @@
+{
+    "Neurons": [
+        {
+            "count_call": 0,
+            "id": "d0582b07-91bf-41b0-aac5-6a8a7719654e",
+            "inputs": [
+                0,
+                0
+            ],
+            "weight": [
+                0.5308665601507391,
+                0.9332688200105228
+            ],
+            "count": 1,
+            "activation_function": "IdentityFunction",
+            "output": 0,
+            "learning_rate": 0.1,
+            "neuron_type": "Input"
+        },
+        {
+            "count_call": 0,
+            "id": "307d0b43-cd56-4075-a11d-6d835c1f9612",
+            "inputs": [
+                0,
+                0
+            ],
+            "weight": [
+                0.4982939559877596,
+                0.39110648785124225
+            ],
+            "count": 1,
+            "activation_function": "IdentityFunction",
+            "output": 0,
+            "learning_rate": 0.1,
+            "neuron_type": "Input"
+        },
+        {
+            "count_call": 64222235,
+            "id": "c11dee3c-b270-458d-b49f-443afd1be6ef",
+            "inputs": [
+                1,
+                1,
+                1
+            ],
+            "weight": [
+                -3.6926180398448056,
+                8.062800251099565,
+                8.001709888554355
+            ],
+            "count": 2,
+            "activation_function": "SigmoidFunction",
+            "output": 0.9999957640220506,
+            "learning_rate": 0.1,
+            "neuron_type": "Hidden"
+        },
+        {
+            "count_call": 29647798,
+            "id": "354a191e-19aa-4a12-9d59-29789c506513",
+            "inputs": [
+                1,
+                1,
+                1
+            ],
+            "weight": [
+                -7.204133235836741,
+                4.705489473715524,
+                4.697143931916314
+            ],
+            "count": 2,
+            "activation_function": "SigmoidFunction",
+            "output": 0.9001147447587207,
+            "learning_rate": 0.1,
+            "neuron_type": "Hidden"
+        },
+        {
+            "count_call": 80000004,
+            "id": "4eb31bb5-821b-40cf-9a42-c8325a861a21",
+            "inputs": [
+                1,
+                0.9999957640220506,
+                0.9001147447587207
+            ],
+            "weight": [
+                -7.433125412493774,
+                16.18985946439283,
+                -17.694127073086207
+            ],
+            "count": 2,
+            "activation_function": "SigmoidFunction",
+            "output": 0.0007686704928097817,
+            "learning_rate": 0.1,
+            "neuron_type": "Output"
+        }
+    ],
+    "Links": [
+        {
+            "id": "4eb31bb5-821b-40cf-9a42-c8325a861a21",
+            "connected": [
+                "c11dee3c-b270-458d-b49f-443afd1be6ef",
+                "354a191e-19aa-4a12-9d59-29789c506513"
+            ]
+        },
+        {
+            "id": "354a191e-19aa-4a12-9d59-29789c506513",
+            "connected": [
+                "d0582b07-91bf-41b0-aac5-6a8a7719654e",
+                "307d0b43-cd56-4075-a11d-6d835c1f9612"
+            ]
+        },
+        {
+            "id": "c11dee3c-b270-458d-b49f-443afd1be6ef",
+            "connected": [
+                "d0582b07-91bf-41b0-aac5-6a8a7719654e",
+                "307d0b43-cd56-4075-a11d-6d835c1f9612"
+            ]
+        }
+    ],
+    "out": [
+        "4eb31bb5-821b-40cf-9a42-c8325a861a21"
+    ],
+    "inputs": [
+        "d0582b07-91bf-41b0-aac5-6a8a7719654e",
+        "307d0b43-cd56-4075-a11d-6d835c1f9612"
+    ]
+}

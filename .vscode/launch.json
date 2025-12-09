@@ -7,29 +7,7 @@
         {
             "type": "lldb",
             "request": "launch",
-            "name": "PARALLELS Debug executable 'nn'",
-            "cargo": {
-                "args": [
-                    "build",
-                    "--bin=nn",
-                    "--package=nn"
-                ],
-                "filter": {
-                    "name": "nn",
-                    "kind": "bin"
-                }
-            },
-            "env": {
-                "RUST_BACKTRACE": "1",
-                "PARALLELS": "true"
-            },
-            "args": [],
-            "cwd": "${workspaceFolder}"
-        },
-        {
-            "type": "lldb",
-            "request": "launch",
-            "name": "Debug executable 'nn'",
+            "name": "Debug gui 'nn'",
             "cargo": {
                 "args": [
                     "build",
@@ -44,7 +22,28 @@
             "env": {
                 "RUST_BACKTRACE": "1"
             },
-            "args": [],
+            "args": ["gui"],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "type": "lldb",
+            "request": "launch",
+            "name": "Debug run 'nn'",
+            "cargo": {
+                "args": [
+                    "build",
+                    "--bin=nn",
+                    "--package=nn"
+                ],
+                "filter": {
+                    "name": "nn",
+                    "kind": "bin"
+                }
+            },
+            "env": {
+                "RUST_BACKTRACE": "1"
+            },
+            "args": ["run", "nn.json"],
             "cwd": "${workspaceFolder}"
         },
         {

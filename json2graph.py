@@ -15,7 +15,8 @@ G = nx.DiGraph()
 for neuron in data['Neurons']:
     neuron_id = neuron['id']
     # Можно добавить дополнительные атрибуты, например, функцию активации
-    G.add_node(neuron_id, activation=neuron['activation_function'])
+    #print(neuron)
+    G.add_node(neuron_id, activation=neuron['activation_function'], type=neuron['neuron_type'])
 
 # Обработка связей
 for link in data['Links']:
@@ -37,7 +38,7 @@ plt.figure(figsize=(12, 8))
 pos = nx.spring_layout(G)  # Расположение узлов
 
 # Визуализация узлов с их функциями активации
-node_labels = {node: f"{node}\n{G.nodes[node]['activation']}" for node in G.nodes()}
+node_labels = {node: f"{node}\n{G.nodes[node]['activation']}\n{G.nodes[node]['type']}" for node in G.nodes()}
 
 nx.draw(G, pos, with_labels=True, labels=node_labels, node_size=2000, node_color='lightblue', font_size=8)
 nx.draw_networkx_edge_labels(G, pos, edge_labels={(u, v): '' for u, v in G.edges()})

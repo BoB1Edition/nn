@@ -61,20 +61,57 @@ pub mod neuron {
         activation_function: ActivationFunction,
         output: f64,
         learning_rate: f64,
-        neurontype: TypeNeuron,
+        neuron_type: TypeNeuron,
     }
 
-    impl Neuron {
-        pub fn load<P>(path: P) -> Result<Self, Box<dyn Error>>
-        where
-            P: AsRef<Path>,
-        {
-            let file = File::open(path)?;
-            let data_from_file: Value = serde_json::from_reader(file)?;
-            let weight = data_from_file["weight"].as_array().ok_or("missing 'weight' array in neuron JSON")?;
-            let id = data_from_file["id"].as_str().unwrap().to_string();
-            let activation_function = &data_from_file["activation_function"];
-            let neuron_type = match data_from_file["neuron_type"]
+    #[derive(Debug, Deserialize, Serialize, Clone)]
+    pub struct NeuronError {
+        error: String,
+    }
+    impl std::fmt::Display for NeuronError {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            write!(f, "Neuron Error: {}", self.error)
+        }
+    }
+    impl Error for NeuronError {
+        fn source(&self) -> Option<&(dyn Error + 'static)> {
+            Some(self)
+        }
+
+        fn description(&self) -> &str {
+            "description() is deprecated; use Display"
+        }
+
+        fn cause(&self) -> Option<&dyn Error> {
+            self.source()
+        }
+
+        //fn provide<'a>(&'a self, request: &mut std::error::Request<'a>) {}
+    }
+
+    impl From<&str> for NeuronError {
+        fn from(value: &str) -> Self {
+            Self {
+                error: value.to_string(),
+            }
+        }
+    }
+
+    impl FromIterator<Neuron> for Neuron {
+        fn from_iter<T: IntoIterator<Item = Neuron>>(iter: T) -> Self {
+            iter.into_iter().next().unwrap()
+        }
+    }
+    impl TryFrom<&Value> for Neuron {
+        type Error = NeuronError;
+
+        fn try_from(value: &Value) -> Result<Self, Self::Error> {
+            let weight = value["weight"]
+                .as_array()
+                .ok_or("missing 'weight' array in neuron JSON")?;
+            let id = value["id"].as_str().ok_or("no id")?.to_string();
+            let activation_function = &value["activation_function"];
+            let neuron_type = match value["neuron_type"]
                 .as_str()
                 .unwrap_or("input")
                 .to_lowercase()
@@ -109,15 +146,26 @@ pub mod neuron {
                 count: weight.len() - 1,
                 activation_function: activation_function,
                 output: 0.0,
-                neurontype: neuron_type,
+                neuron_type: neuron_type,
             };
             Ok(result)
+        }
+    }
+    impl Neuron {
+        pub fn load<P>(path: P) -> Result<Self, Box<dyn Error>>
+        where
+            P: AsRef<Path>,
+        {
+            let file = File::open(path)?;
+            let data_from_file: &Value = &serde_json::from_reader(file)?;
+            let n: Neuron = data_from_file.try_into()?;
+            Ok(n)
         }
         pub fn get_id(&self) -> &String {
             &self.id
         }
         pub fn set_input(&mut self, mut inputs: Vec<f64>) -> Result<(), Box<dyn Error>> {
-            if self.neurontype == TypeNeuron::Input {
+            if self.neuron_type == TypeNeuron::Input {
                 return Ok(());
             }
             inputs.insert(0, 1.0);
@@ -149,7 +197,7 @@ pub mod neuron {
                 activation_function: af,
                 output: 0.0,
                 learning_rate: 0.1,
-                neurontype: neurontype.unwrap_or(TypeNeuron::Input),
+                neuron_type: neurontype.unwrap_or(TypeNeuron::Input),
             };
             for _ in 0..count + 1 {
                 neuron.weight.push(rng.random());
@@ -158,10 +206,14 @@ pub mod neuron {
             neuron
         }
         pub fn set_type(&mut self, neuron_type: TypeNeuron) {
-            self.neurontype = neuron_type;
+            self.neuron_type = neuron_type;
+        }
+        pub fn get_type(&self) -> TypeNeuron {
+            let t = self.neuron_type.clone();
+            t
         }
         pub fn forward(&mut self, mut inputs: Vec<f64>) -> Result<f64, Box<dyn Error>> {
-            if self.neurontype == TypeNeuron::Input {
+            if self.neuron_type == TypeNeuron::Input {
                 return Ok(inputs[0]);
             }
             inputs.insert(0, 1.0);
@@ -180,13 +232,32 @@ pub mod neuron {
                 ActivationFunction::HeavisideStepFunction => Self::heaviside_step_function(sum),
                 ActivationFunction::IdentityFunction => Self::identity_function(sum),
                 ActivationFunction::SigmoidFunction => Self::sigmoid_function(sum),
-                ActivationFunction::HyperbolicFunctions => todo!("HyperbolicFunctions"),
-                ActivationFunction::RectifiedLinearUnit => todo!("RectifiedLinearUnit"),
-                ActivationFunction::SinusoidFunctions => todo!("SinusoidFunctions"),
+                ActivationFunction::HyperbolicFunctions => Self::hyperbolic_functions(sum),
+                ActivationFunction::RectifiedLinearUnit => Self::rectified_linear_unit(sum),
+                ActivationFunction::SinusoidFunctions => Self::sinusoid_functions(sum),
             };
             self.output = result.clone();
             Ok(result)
         }
+
+        fn rectified_linear_unit(sum: f64) -> f64 {
+            if sum<0.0 {
+                0.0
+            } else {
+                sum
+            }
+        }
+
+        fn sinusoid_functions(sum: f64) -> f64 {
+            sum.sin()
+        }
+
+        fn hyperbolic_functions(sum: f64) -> f64 {
+            let numerator = E.powf(sum)-E.powf(-sum);
+            let denumerator = E.powf(sum)+E.powf(-sum);
+            numerator/denumerator
+        }
+
         fn heaviside_step_function(sum: f64) -> f64 {
             if sum > 0.0 { 1.0 } else { 0.0 }
         }
@@ -223,8 +294,8 @@ pub mod neuron {
         }*/
 
         pub fn back_propagation(&mut self, output_error: f64) -> Vec<f64> {
-            if self.neurontype == TypeNeuron::Input {
-                return vec![0.0; self.count]; 
+            if self.neuron_type == TypeNeuron::Input {
+                return vec![0.0; self.count];
             }
             self.count_call += 1;
             let derivative = self.derivative_function(self.output); // dA/dz
@@ -270,7 +341,7 @@ pub mod neuron {
                 self.id,
                 serde_json::to_string(&self.weight)?,
                 serde_json::to_string(&self.activation_function)?,
-                serde_json::to_string(&self.neurontype)?
+                serde_json::to_string(&self.neuron_type)?
             );
             file.write(data.as_bytes())?;
             file.flush()?;
@@ -280,7 +351,10 @@ pub mod neuron {
 }
 
 pub mod link {
+    use std::{error::Error, fmt};
+
     use serde::{Deserialize, Serialize};
+    use serde_json::Value;
     #[derive(Default, Debug, Clone, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
     pub struct Link {
@@ -306,6 +380,59 @@ pub mod link {
             return self.connected.clone();
         }
     }
+
+    #[derive(Debug, Deserialize, Serialize, Clone)]
+    pub struct LinkError {
+        error: String,
+    }
+    impl std::fmt::Display for LinkError {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            write!(f, "Neuron Error: {}", self.error)
+        }
+    }
+    impl Error for LinkError {
+        fn source(&self) -> Option<&(dyn Error + 'static)> {
+            Some(self)
+        }
+
+        fn description(&self) -> &str {
+            "description() is deprecated; use Display"
+        }
+
+        fn cause(&self) -> Option<&dyn Error> {
+            self.source()
+        }
+
+        //fn provide<'a>(&'a self, request: &mut std::error::Request<'a>) {}
+    }
+    impl From<&str> for LinkError {
+        fn from(value: &str) -> Self {
+            Self {
+                error: value.to_string(),
+            }
+        }
+    }
+    impl TryFrom<&Value> for Link {
+        type Error = LinkError;
+
+        fn try_from(value: &Value) -> Result<Self, Self::Error> {
+            let connected = value["connected"]
+                .as_array()
+                .ok_or("err")?
+                .iter()
+                .map(|x| {
+                    x.as_str()
+                        .ok_or("link connected not str")
+                        .unwrap()
+                        .to_string()
+                })
+                .collect();
+            Ok(Self {
+                id: value["id"].as_str().ok_or("link id not str")?.to_string(),
+                connected: connected,
+            })
+        }
+    }
 }
 
 pub mod network {
@@ -314,10 +441,12 @@ pub mod network {
         error::Error,
         fs::File,
         io::Write,
+        path::Path,
         time::SystemTime,
     };
 
     use serde::{Deserialize, Serialize};
+    use serde_json::Value;
 
     use crate::{
         link::Link,
@@ -335,6 +464,41 @@ pub mod network {
     }
 
     impl Network {
+        pub fn load<P>(path: P) -> Result<Self, Box<dyn Error>>
+        where
+            P: AsRef<Path>,
+        {
+            let file = File::open(path)?;
+            let data_from_file: Value = serde_json::from_reader(file)?;
+            let neurons: Vec<Neuron> = data_from_file["Neurons"]
+                .as_array()
+                .ok_or("no nerons")?
+                .iter()
+                .map(|x| x.try_into().expect("no try neuron"))
+                .collect();
+            let links: Vec<Link> = data_from_file["Links"]
+                .as_array()
+                .ok_or("no links")?
+                .iter()
+                .map(|x| x.try_into().expect("no try link"))
+                .collect();
+            let mut out: Vec<String> = Vec::new();
+            let mut inputs: Vec<String> = Vec::new();
+            for n in &neurons {
+                if n.get_type() == TypeNeuron::Input {
+                    inputs.push(n.get_id().to_string());
+                }
+                if n.get_type() == TypeNeuron::Output {
+                    out.push(n.get_id().to_string());
+                }
+            }
+            Ok(Self {
+                neurons,
+                links: links,
+                out: out,
+                inputs: inputs,
+            })
+        }
         fn check_double_neuron(&self) -> bool {
             let mut seen = HashSet::new();
             for id in &self.neurons {

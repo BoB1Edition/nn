@@ -1,0 +1,27 @@
+digraph G {
+  rankdir=LR;
+  splines=true;
+  nodesep=0.75;
+  ranksep=0.5;
+  "d0582b07-91bf-41b0-aac5-6a8a7719654e" [label="d0582b07-91bf-41b0-aac5-6a8a7719654e
+IdentityFunction
+Input", shape=circle, style=filled, fillcolor=lightblue];
+  "307d0b43-cd56-4075-a11d-6d835c1f9612" [label="307d0b43-cd56-4075-a11d-6d835c1f9612
+IdentityFunction
+Input", shape=circle, style=filled, fillcolor=lightblue];
+  "c11dee3c-b270-458d-b49f-443afd1be6ef" [label="c11dee3c-b270-458d-b49f-443afd1be6ef
+SigmoidFunction
+Hidden", shape=circle, style=filled, fillcolor=lightblue];
+  "354a191e-19aa-4a12-9d59-29789c506513" [label="354a191e-19aa-4a12-9d59-29789c506513
+SigmoidFunction
+Hidden", shape=circle, style=filled, fillcolor=lightblue];
+  "4eb31bb5-821b-40cf-9a42-c8325a861a21" [label="4eb31bb5-821b-40cf-9a42-c8325a861a21
+SigmoidFunction
+Output", shape=circle, style=filled, fillcolor=red];
+  "c11dee3c-b270-458d-b49f-443afd1be6ef" -> "4eb31bb5-821b-40cf-9a42-c8325a861a21";
+  "354a191e-19aa-4a12-9d59-29789c506513" -> "4eb31bb5-821b-40cf-9a42-c8325a861a21";
+  "d0582b07-91bf-41b0-aac5-6a8a7719654e" -> "354a191e-19aa-4a12-9d59-29789c506513";
+  "307d0b43-cd56-4075-a11d-6d835c1f9612" -> "354a191e-19aa-4a12-9d59-29789c506513";
+  "d0582b07-91bf-41b0-aac5-6a8a7719654e" -> "c11dee3c-b270-458d-b49f-443afd1be6ef";
+  "307d0b43-cd56-4075-a11d-6d835c1f9612" -> "c11dee3c-b270-458d-b49f-443afd1be6ef";
+}

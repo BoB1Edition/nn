@@ -1,12 +1,19 @@
-use std::error::Error;
+#![warn(unused_variables, unused_imports)]
 
-use network::{
-    link::Link,
-    network::Network,
-    neuron::{ActivationFunction, Neuron, TypeNeuron},
+use std::{
+    error::Error,
+    sync::{Arc, Mutex},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
-#[derive(Debug, Clone)]
+use clap::{Arg, ArgMatches, Command};
+use iced::Application;
+use network::network::Network;
+use serde_json::json;
+use tokio::runtime::Runtime;
+use gui;
+
+/*#[derive(Debug, Clone)]
 struct QA {
     v: Vec<f64>,
     a: f64,
@@ -172,7 +179,7 @@ fn test_neuron() -> Result<(), Box<dyn Error>> {
     ];
     let vqa = VQA::new(v_or.clone());
     let mut neuron = Neuron::new(2, Some(ActivationFunction::SigmoidFunction), Some(TypeNeuron::Hidden));
-// тут обучаем or 
+// тут обучаем or
     neuron.education(vqa)?;
 
     for qa in &v_or {
@@ -200,9 +207,144 @@ fn test_neuron() -> Result<(), Box<dyn Error>> {
     neuron.education(vqa)?;
     neuron.save("neuron_and.json")?;
     Ok(())
-}
+}*/
 fn main() -> Result<(), Box<dyn Error>> {
-    test_neuron()?;
-    test_network()?;
+    let cmd = Command::new("nn")
+        .bin_name("nn")
+        .subcommand_required(true)
+        .subcommand(
+            Command::new("gui").about("Запуск GUI").arg(
+                Arg::new("json")
+                    .long("json")
+                    .value_parser(clap::builder::PathBufValueParser::new()),
+            ),
+        )
+        .subcommand(
+            Command::new("game").about("Запуск игры").arg(
+                Arg::new("json")
+                    .long("json")
+                    .required(true)
+                    .value_parser(clap::builder::PathBufValueParser::new()),
+            ),
+        )
+        .subcommand(
+            Command::new("run")
+                .about("Запуск с позицонным аргументом")
+                .arg(Arg::new("path").required(true).help("Путь до файла JSON")),
+        );
+
+    let matches = cmd.get_matches();
+
+    match matches.subcommand() {
+        Some(("gui", sub_m)) => handle_gui(sub_m),
+        Some(("game", sub_m)) => todo!("game"), //handle_game(sub_m),
+        Some(("run", sub_m)) => handle_run(sub_m),
+        _ => handle_gui(&matches),
+    }
+}
+
+fn forward(
+    json: serde_json::Value,
+    nn: &mut Network,
+) -> Result<String, Box<(dyn std::error::Error + Send + Sync + 'static)>> {
+    let inputs: Vec<f64> = json
+        .as_array()
+        .ok_or("json not array")?
+        .iter()
+        .map(|x| x.as_f64().ok_or("inputs not f64"))
+        .collect::<Result<Vec<_>, _>>()?;
+    let result = nn.forward(inputs.as_slice()).map_err(|e| {
+        let err: Box<dyn std::error::Error + Send + Sync> = Box::new(std::io::Error::new(
+            std::io::ErrorKind::Other,
+            e.to_string(),
+        ));
+        err
+    })?;
+    let result = json!(result);
+    Ok(result.to_string().into())
+}
+
+fn backward(
+    json: serde_json::Value,
+    nn: &mut Network,
+) -> Result<String, Box<(dyn std::error::Error + Send + Sync + 'static)>> {
+    let inputs: Vec<f64> = json
+        .as_array()
+        .ok_or("json not array")?
+        .iter()
+        .map(|x| x.as_f64().ok_or("inputs not f64"))
+        .collect::<Result<Vec<_>, _>>()?;
+    let result = nn.backward(inputs).map_err(|e| {
+        let err: Box<dyn std::error::Error + Send + Sync> = Box::new(std::io::Error::new(
+            std::io::ErrorKind::Other,
+            e.to_string(),
+        ));
+        err
+    })?;
+    let result = json!(result);
+    Ok(result.to_string().into())
+}
+
+fn handle_run(matches: &ArgMatches) -> Result<(), Box<dyn Error>> {
+    let path = matches.get_one::<String>("path").expect("Путь обязателен");
+    let nn: Network = Network::load(path)?;
+    let nn = Arc::new(Mutex::new(nn));
+
+    let webport = std::env::var_os("NEURONETWORK_PORT").unwrap_or_else(|| "9898".into());
+    let webport = webport.to_str().ok_or("Invalid port")?.parse::<u16>()?;
+
+    let mut server = server::Server::new(webport);
+
+    server.set_forward({
+        let nn = Arc::clone(&nn);
+        move |json| {
+            let mut guard = nn.lock().map_err(|e| e.to_string())?;
+            forward(json, &mut guard)
+        }
+    });
+
+    server.set_save({
+        let nn = Arc::clone(&nn);
+        move || {
+            let mut guard = nn.lock().map_err(|e| e.to_string())?;
+            save(&mut guard)
+        }
+    });
+
+    server.set_backward({
+        let nn = Arc::clone(&nn);
+        move |json| {
+            let mut guard = nn.lock().map_err(|e| e.to_string())?;
+            backward(json, &mut guard)
+        }
+    });
+
+    // Запускаем tokio runtime в синхронной функции
+    let rt = Runtime::new()?;
+    rt.block_on(async { server.run().await })?;
+
+    Ok(())
+}
+
+fn save(nn: &mut Network) -> Result<String, Box<(dyn std::error::Error + Send + Sync + 'static)>> {
+    let now = SystemTime::now();
+    let duration_since_epoch = now.duration_since(UNIX_EPOCH).expect("Time went backwards"); // Handle potential errors if system clock is adjusted backwards
+
+    let timestamp_seconds = duration_since_epoch.as_secs();
+    let _result = nn
+        .save(format!("json_{}.json", timestamp_seconds).as_str())
+        .map_err(|e| {
+            let err: Box<dyn std::error::Error + Send + Sync> = Box::new(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                e.to_string(),
+            ));
+            err
+        })?;
+    Ok("saved".into())
+}
+
+fn handle_gui(matches: &ArgMatches) -> Result<(), Box<dyn Error>> {
+    use iced::Settings;
+    gui::NeuronEditor::run(Settings::default())?;
     Ok(())
 }
